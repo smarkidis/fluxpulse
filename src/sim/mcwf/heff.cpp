@@ -13,24 +13,16 @@ inline Complex cadd(const Complex& a, const Complex& b) { return cplx(a.re + b.r
 inline Complex cmul(const Complex& a, const Complex& b) {
   return cplx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
 }
-inline Complex cscale(const Complex& a, Real s) { return cplx(a.re * s, a.im * s); }
 
-// y = A * x (DenseOp column-major)
-Status matvec_denseop(const DenseOp& A, Span<const Complex> x, Span<Complex> y) {
-  const Dim n = A.dim();
-  if (x.size != n || y.size != n) {
-    return Error(ErrorCode::kInvalidArgument, "matvec_denseop: dimension mismatch");
+// y = alpha * A * x + beta * y (DenseOp column-major)
+Status matvec_denseop(const DenseOp &A, Span<const Complex> x, Span<Complex> y,
+                      Complex alpha, Complex beta) {
+  if (x.size != A.dim() || y.size != A.dim()) {
+    return Error(ErrorCode::kInvalidArgument,
+                 "matvec_denseop: dimension mismatch");
   }
-  const Dim lda = A.lda();
-  const Complex* M = A.data();
 
-  for (Dim row = 0; row < n; ++row) {
-    Complex acc = cplx(Real{0}, Real{0});
-    for (Dim col = 0; col < n; ++col) {
-      acc = cadd(acc, cmul(M[row + col * lda], x[col]));
-    }
-    y[row] = acc;
-  }
+  A.gemv(y, x, alpha, beta);
   return Ok();
 }
 
@@ -139,9 +131,9 @@ Status heff_rhs(Real t, Span<const Complex> psi, Span<Complex> out, void* user) 
   for (Dim i = 0; i < n; ++i) out[i] = cplx(Real{0}, Real{0});
 
   // drift
-  for (const DenseOp& H : model.drift_terms) {
-    FLUXPULSE_RETURN_IF_ERROR(matvec_denseop(H, psi, u->ws.tmp));
-    for (Dim i = 0; i < n; ++i) out[i] = cadd(out[i], u->ws.tmp[i]);
+  for (const DenseOp &H : model.drift_terms) {
+    FLUXPULSE_RETURN_IF_ERROR(
+        matvec_denseop(H, psi, out, complex_one(), complex_one()));
   }
 
   // controls
@@ -150,8 +142,8 @@ Status heff_rhs(Real t, Span<const Complex> psi, Span<Complex> out, void* user) 
     FLUXPULSE_RETURN_IF_ERROR(coeff_at_time(prog, t, ct.channel, u->program_cursor, &uk));
     if (uk == Real{0}) continue;
 
-    FLUXPULSE_RETURN_IF_ERROR(matvec_denseop(ct.H, psi, u->ws.tmp));
-    for (Dim i = 0; i < n; ++i) out[i] = cadd(out[i], cscale(u->ws.tmp[i], uk));
+    FLUXPULSE_RETURN_IF_ERROR(
+        matvec_denseop(ct.H, psi, out, cplx(uk, Real{0}), complex_one()));
   }
 
   // out = -i * Hpsi  (a+ib -> b - i a)
@@ -163,8 +155,8 @@ Status heff_rhs(Real t, Span<const Complex> psi, Span<Complex> out, void* user) 
 
   // out += -0.5 * K psi
   if (u->cdagc_sum && u->cdagc_sum->dim() != 0) {
-    FLUXPULSE_RETURN_IF_ERROR(matvec_denseop(*u->cdagc_sum, psi, u->ws.tmp_k));
-    for (Dim i = 0; i < n; ++i) out[i] = cadd(out[i], cscale(u->ws.tmp_k[i], Real{-0.5}));
+    FLUXPULSE_RETURN_IF_ERROR(matvec_denseop(
+        *u->cdagc_sum, psi, out, cplx(Real{-0.5}, Real{0}), complex_one()));
   }
 
   return Ok();

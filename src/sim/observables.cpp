@@ -24,18 +24,7 @@ Status apply_observable(const DenseOp& O, Span<const Complex> psi, Span<Complex>
     return Error(ErrorCode::kInvalidArgument, "apply_observable: dimension mismatch");
   }
 
-  const Dim lda = O.lda();
-  const Complex* A = O.data();
-
-  // tmp = O * psi (column-major)
-  for (Dim row = 0; row < n; ++row) {
-    Complex acc = cplx(Real{0}, Real{0});
-    for (Dim col = 0; col < n; ++col) {
-      acc = cadd(acc, cmul(A[row + col * lda], psi[col]));
-    }
-    tmp[row] = acc;
-  }
-
+  O.apply(tmp, psi);
   return Ok();
 }
 

@@ -11,11 +11,6 @@ namespace fluxpulse {
 namespace mcwf {
 namespace {
 
-inline Complex cplx(Real re, Real im) { return Complex{re, im}; }
-inline Complex cadd(const Complex& a, const Complex& b) { return cplx(a.re + b.re, a.im + b.im); }
-inline Complex cmul(const Complex& a, const Complex& b) {
-  return cplx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
-}
 inline bool finite_real(Real x) { return std::isfinite(static_cast<double>(x)) != 0; }
 
 // y = A * x (DenseOp column-major)
@@ -25,15 +20,7 @@ Status matvec_denseop(const DenseOp& A, Span<const Complex> x, Span<Complex> y) 
     return Error(ErrorCode::kInvalidArgument, "matvec_denseop: dimension mismatch");
   }
 
-  const Dim lda = A.lda();
-  const Complex* M = A.data();
-  for (Dim row = 0; row < n; ++row) {
-    Complex acc = cplx(Real{0}, Real{0});
-    for (Dim col = 0; col < n; ++col) {
-      acc = cadd(acc, cmul(M[row + col * lda], x[col]));
-    }
-    y[row] = acc;
-  }
+  A.apply(y, x);
   return Ok();
 }
 
