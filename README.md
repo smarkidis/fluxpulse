@@ -66,8 +66,11 @@ examples. The compiler that produced them is not included in this source tree.
 - Dense matrices use column-major storage.
 - Time units must be consistent with Hamiltonian frequencies and noise times;
   the simulator does not enforce a physical unit system.
-- The runners initialize computational basis states. The C++ solver APIs
-  accept state-vector or density-matrix inputs.
+- The runners initialize computational basis states or the qubit product state
+  `|+>^N`. Set `"initial_state": "plus"` (or `{"type": "plus"}`) for equal
+  real amplitudes `1/sqrt(2^N)` in every basis state. All subsystem dimensions
+  must be 2; basis indices are not accepted for the plus-state object.
+  The C++ solver APIs accept state-vector or density-matrix inputs.
 - A single MCWF trajectory can return a final pure state. An ensemble returns
   observable statistics, without a unique pure-state vector.
 - MPI traces are not implemented. Trajectory seeds depend on the global

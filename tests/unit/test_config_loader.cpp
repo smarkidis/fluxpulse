@@ -206,5 +206,33 @@ int main() {
     expect_fail(fluxpulse::load_config_from_json(root, &cfg));
   }
 
+  // Plus shorthand and object forms, including inferred multi-qubit dimensions.
+  for (
+      const char *json :
+      {R"({"model":{"type":"generic_qubit","omega":0},"program":{"grid":{"dt":0.1,"n_points":2}},"initial_state":"plus"})",
+       R"({"model":{"type":"coupled_qubits","nqubits":3},"program":{"grid":{"dt":0.1,"n_points":2}},"initial_state":{"type":"plus"}})"}) {
+    JsonValue root;
+    expect_ok(fluxpulse::parse_json(json, &root, nullptr));
+    Config cfg;
+    expect_ok(fluxpulse::load_config_from_json(root, &cfg));
+    assert(cfg.initial_state.type == "plus");
+    assert(!cfg.initial_state.dims.empty());
+    for (fluxpulse::Dim d : cfg.initial_state.dims)
+      assert(d == 2);
+    assert(cfg.initial_state.index.empty());
+  }
+
+  // Plus is a qubit state and does not accept a basis index.
+  for (
+      const char *json :
+      {R"({"model":{"type":"generic_qubit","omega":0},"program":{"grid":{"dt":0.1,"n_points":2}},"initial_state":{"type":"plus","dims":[3]}})",
+       R"({"model":{"type":"generic_qubit","omega":0},"program":{"grid":{"dt":0.1,"n_points":2}},"initial_state":{"type":"plus","index":0}})",
+       R"({"model":{"type":"generic_qubit","omega":0},"program":{"grid":{"dt":0.1,"n_points":2}},"initial_state":{"type":"plus","linear_index":0}})"}) {
+    JsonValue root;
+    expect_ok(fluxpulse::parse_json(json, &root, nullptr));
+    Config cfg;
+    expect_fail(fluxpulse::load_config_from_json(root, &cfg));
+  }
+
   return 0;
 }

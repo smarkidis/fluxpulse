@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "fluxpulse/math/real_math.hpp"
 #include "fluxpulse/core/span.hpp"
 #include "fluxpulse/core/types.hpp"
 #include "fluxpulse/device/processor.hpp"
@@ -205,9 +206,10 @@ Status build_initial_state_vector(const Config& cfg,
   }
   out_psi0->assign(static_cast<size_t>(model.hilbert_dim), complex_zero());
 
-  if (lower_ascii(cfg.initial_state.type) != "basis") {
+  const std::string type = lower_ascii(cfg.initial_state.type);
+  if (type != "basis" && type != "plus") {
     return Error(ErrorCode::kInvalidArgument,
-                 "initial_state.type: Phase 1 supports only 'basis'");
+                 "initial_state.type must be 'basis' or 'plus'");
   }
 
   std::vector<Dim> dims = cfg.initial_state.dims;
@@ -224,6 +226,18 @@ Status build_initial_state_vector(const Config& cfg,
   if (total != static_cast<uint64_t>(model.hilbert_dim)) {
     return Error(ErrorCode::kInvalidArgument,
                  "initial_state.dims product does not match model.hilbert_dim");
+  }
+
+  if (type == "plus") {
+    for (Dim d : dims) {
+      if (d != 2)
+        return Error(ErrorCode::kInvalidArgument,
+                     "initial_state plus requires qubit dimensions");
+    }
+    const Real amplitude = Real{1} / real_sqrt(static_cast<Real>(total));
+    for (Complex &z : *out_psi0)
+      z = Complex{amplitude, Real{0}};
+    return Ok();
   }
 
   uint64_t idx = 0;

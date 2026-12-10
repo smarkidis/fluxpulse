@@ -46,6 +46,14 @@ are sorted and non-overlapping. Gaps evaluate to zero. Solver sampling always
 includes the last grid point, including when the stride does not divide the
 number of intervals.
 
+## Initial states
+
+The runners accept basis states and the qubit product state `|+>^N`.
+The config shorthand `"initial_state": "plus"` and object `{"type": "plus"}`
+initialize every computational-basis amplitude to the real value `1/sqrt(2^N)`.
+Plus initialization requires all subsystem dimensions to be 2 and does not
+accept basis indices. Basis initialization remains the default.
+
 ## Numerical workspaces
 
 MCWF uses non-Hermitian RK4 propagation and first-order per-step jump

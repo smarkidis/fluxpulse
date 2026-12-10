@@ -852,6 +852,19 @@ Status validate_basis_index(const std::vector<Dim>& dims, const InitialStateConf
   return Ok();
 }
 
+Status validate_plus_dims(const std::vector<Dim> &dims) {
+  if (dims.empty())
+    return Error(ErrorCode::kInvalidArgument,
+                 "initial_state plus requires qubit dimensions");
+  for (Dim d : dims) {
+    if (d != 2)
+      return Error(
+          ErrorCode::kInvalidArgument,
+          "initial_state plus requires all subsystem dimensions to be 2");
+  }
+  return Ok();
+}
+
 Status parse_initial_state(const JsonValue& root, const Config& cfg, InitialStateConfig* out) {
   if (!out) return Error(ErrorCode::kInvalidArgument, "parse_initial_state: out is null");
   *out = InitialStateConfig{};  // defaults to basis
@@ -875,6 +888,11 @@ Status parse_initial_state(const JsonValue& root, const Config& cfg, InitialStat
     out->linear_index = 0;
     out->index.assign(out->dims.size(), Dim{0});
 
+    if (s == "plus") {
+      out->type = "plus";
+      out->index.clear();
+      return validate_plus_dims(out->dims);
+    }
     if (s == "ground" || s == "zero" || s == "|0>" || s == "|00>" || s == "basis0") {
       return Ok();
     }
@@ -882,7 +900,8 @@ Status parse_initial_state(const JsonValue& root, const Config& cfg, InitialStat
       if (!out->index.empty()) out->index[0] = 1;
       return Ok();
     }
-    return Error(ErrorCode::kInvalidArgument, "initial_state string must be ground/zero/excited/one");
+    return Error(ErrorCode::kInvalidArgument,
+                 "initial_state string must be ground/zero/excited/one/plus");
   }
 
   if (!v->is_object()) {
@@ -893,8 +912,9 @@ Status parse_initial_state(const JsonValue& root, const Config& cfg, InitialStat
   FLUXPULSE_RETURN_IF_ERROR(get_required_string(*v, "type", &type));
   out->type = type;
 
-  if (!(ieq(type, "basis"))) {
-    return Error(ErrorCode::kInvalidArgument, "initial_state.type: Phase 1 supports only 'basis'");
+  if (!ieq(type, "basis") && !ieq(type, "plus")) {
+    return Error(ErrorCode::kInvalidArgument,
+                 "initial_state.type must be 'basis' or 'plus'");
   }
 
   // dims (optional)
@@ -903,6 +923,13 @@ Status parse_initial_state(const JsonValue& root, const Config& cfg, InitialStat
     FLUXPULSE_RETURN_IF_ERROR(parse_dims_array(*dims_v, &out->dims));
   } else {
     infer_default_dims_from_model(cfg, &out->dims);
+  }
+
+  if (ieq(type, "plus")) {
+    if (v->find("index") || v->find("linear_index")) {
+      return Error(ErrorCode::kInvalidArgument, "initial_state plus does not accept a basis index");
+    }
+    return validate_plus_dims(out->dims);
   }
 
   // index (optional)

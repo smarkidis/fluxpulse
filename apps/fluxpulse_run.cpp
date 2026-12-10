@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "fluxpulse/math/real_math.hpp"
 #include "fluxpulse/core/span.hpp"
 #include "fluxpulse/core/types.hpp"
 #include "fluxpulse/device/processor.hpp"
@@ -228,6 +229,13 @@ inline void print_initial_state_summary(const Config& cfg, const ModelBase& mode
   if (dims.empty()) dims = model.subsystem_dims;
 
   print_list_inline("dims", dims);
+
+  if (lower_ascii(cfg.initial_state.type) == "plus") {
+    std::cout << "[fluxpulse_run] uniform qubit superposition, hilbert_dim="
+              << model.hilbert_dim << "\n";
+    std::cout << "[fluxpulse_run] ==========================\n";
+    return;
+  }
 
   // Compute linear index for display
   uint64_t total = 1;
@@ -454,9 +462,10 @@ Status build_initial_state_vector(const Config& cfg, const ModelBase& model, std
   if (!out_psi0) return Error(ErrorCode::kInvalidArgument, "build_initial_state_vector: out_psi0 null");
   out_psi0->assign(static_cast<size_t>(model.hilbert_dim), complex_zero());
 
-  // Phase 1: basis initialization
-  if (lower_ascii(cfg.initial_state.type) != "basis") {
-    return Error(ErrorCode::kInvalidArgument, "initial_state.type: Phase 1 supports only 'basis'");
+  const std::string type = lower_ascii(cfg.initial_state.type);
+  if (type != "basis" && type != "plus") {
+    return Error(ErrorCode::kInvalidArgument,
+                 "initial_state.type must be 'basis' or 'plus'");
   }
 
   // Prefer dims from config; otherwise use model dims.
@@ -471,6 +480,18 @@ Status build_initial_state_vector(const Config& cfg, const ModelBase& model, std
   }
   if (total != static_cast<uint64_t>(model.hilbert_dim)) {
     return Error(ErrorCode::kInvalidArgument, "initial_state.dims product does not match model.hilbert_dim");
+  }
+
+  if (type == "plus") {
+    for (Dim d : dims) {
+      if (d != 2)
+        return Error(ErrorCode::kInvalidArgument,
+                     "initial_state plus requires qubit dimensions");
+    }
+    const Real amplitude = Real{1} / real_sqrt(static_cast<Real>(total));
+    for (Complex &z : *out_psi0)
+      z = Complex{amplitude, Real{0}};
+    return Ok();
   }
 
   uint64_t idx = 0;

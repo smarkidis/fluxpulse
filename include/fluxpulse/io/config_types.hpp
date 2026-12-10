@@ -72,12 +72,12 @@ struct TraceConfig {
 
 // -------------------- Initial state config --------------------
 //
-// Phase 1 supports basis-state initialization.
+// Supports basis states and the qubit product state |+>^N.
 //
 // If omitted, defaults to the all-zero computational basis state,
 // with dims inferred from model.
 struct InitialStateConfig {
-  // Supported (Phase 1): "basis"
+  // Supported: "basis", "plus" (all dims must be 2)
   std::string type = "basis";
 
   // Optional subsystem dims. If empty, loader infers from model.
